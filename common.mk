@@ -303,9 +303,6 @@ PRODUCT_PACKAGES += \
     NcmTetheringOverlay
 
 # Partitions
-PRODUCT_PACKAGES += \
-    vendor_vm-system_mountpoint
-
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 
 # Perf
