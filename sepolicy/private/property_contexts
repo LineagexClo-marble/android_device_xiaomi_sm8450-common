@@ -1,1 +1,2 @@
+persist.sys.aux_camera_allowlist             u:object_r:aux_camera_control_prop:s0
 persist.sys.aux_camera_control    u:object_r:aux_camera_control_prop:s0

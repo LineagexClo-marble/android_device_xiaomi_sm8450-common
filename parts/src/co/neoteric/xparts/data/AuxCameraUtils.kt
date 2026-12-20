@@ -8,6 +8,7 @@
 package co.neoteric.xparts.data
 
 import android.content.Context
+import android.os.SystemProperties
 import android.provider.Settings
 import co.neoteric.xparts.utils.Logging
 
@@ -15,9 +16,32 @@ object AuxCameraUtils {
 
     private const val TAG = "AuxCameraUtils"
 
-    private const val PROP = "persist.sys.aux_camera_control"
-    private const val SETTINGS_KEY = "aux_camera_excluded_apps"
-    private const val ENABLED_KEY = "aux_camera_enabled"
+    private const val ALLOWLIST_PROP = "vendor.camera.aux.packagelist"
+
+    // SystemProperties.set() rejects longer values for non read-only properties
+    private const val MAX_PROP_VALUE_BYTES = 91
+
+    // Keep in sync with vendor.camera.aux.packagelist in the device tree
+    private const val DEFAULT_ALLOWED_APPS =
+        "com.android.camera,org.codeaurora.snapcam,com.android.MGC,com.google.android.GoogleCamera"
+
+    private val alwaysAllowedApps = DEFAULT_ALLOWED_APPS.split(',')
+
+    /**
+     * Devices that ship vendor.camera.aux.packagelist hide the auxiliary cameras from every other
+     * app, so the selected apps are added to that list. Without it every app sees them and the
+     * selected apps are excluded instead.
+     */
+    val isAllowlist: Boolean = SystemProperties.get(ALLOWLIST_PROP).isNotEmpty()
+
+    // The two lists mean the opposite, never reuse the state of one for the other
+    private val propName =
+        if (isAllowlist) "persist.sys.aux_camera_allowlist" else "persist.sys.aux_camera_control"
+    private val settingsKey =
+        if (isAllowlist) "aux_camera_allowed_apps" else "aux_camera_excluded_apps"
+    private val enabledKey =
+        if (isAllowlist) "aux_camera_allow_enabled" else "aux_camera_enabled"
+    private val disabledValue = if (isAllowlist) DEFAULT_ALLOWED_APPS else "none"
 
     @Volatile
     private var cachedApps: Set<String>? = null
@@ -25,21 +49,21 @@ object AuxCameraUtils {
     fun isEnabled(context: Context): Boolean =
         Settings.System.getInt(
             context.contentResolver,
-            ENABLED_KEY,
+            enabledKey,
             0,
         ) == 1
 
     fun setEnabled(context: Context, enabled: Boolean) {
         Settings.System.putInt(
             context.contentResolver,
-            ENABLED_KEY,
+            enabledKey,
             if (enabled) 1 else 0,
         )
 
         if (enabled) {
             restore(context)
         } else {
-            applyProp("none")
+            applyProp(disabledValue)
         }
     }
 
@@ -48,7 +72,7 @@ object AuxCameraUtils {
 
         val value = Settings.System.getString(
             context.contentResolver,
-            SETTINGS_KEY,
+            settingsKey,
         ) ?: return emptySet()
 
         val validApps = buildSet {
@@ -57,9 +81,7 @@ object AuxCameraUtils {
                 .map(String::trim)
                 .filter(String::isNotEmpty)
                 .forEach { pkg ->
-                    runCatching {
-                        context.packageManager.getApplicationInfo(pkg, 0)
-                    }.onSuccess {
+                    if (isInstalled(context, pkg)) {
                         add(pkg)
                     }
                 }
@@ -70,7 +92,7 @@ object AuxCameraUtils {
         if (cleaned != value) {
             Settings.System.putString(
                 context.contentResolver,
-                SETTINGS_KEY,
+                settingsKey,
                 cleaned,
             )
             Logging.i(TAG, "Cleaned aux camera app list")
@@ -79,6 +101,22 @@ object AuxCameraUtils {
         cachedApps = validApps
         return validApps
     }
+
+    fun isAlwaysAllowed(packageName: String): Boolean =
+        isAllowlist && packageName in alwaysAllowedApps
+
+    private fun isInstalled(context: Context, packageName: String): Boolean =
+        runCatching {
+            context.packageManager.getApplicationInfo(packageName, 0)
+        }.isSuccess
+
+    /** The apps to write to the property, installed camera apps always come first. */
+    private fun getPropApps(context: Context, apps: Set<String>): List<String> =
+        if (isAllowlist) {
+            (alwaysAllowedApps.filter { isInstalled(context, it) } + apps).distinct()
+        } else {
+            apps.toList()
+        }
 
     fun isAppEnabled(
         context: Context,
@@ -89,7 +127,7 @@ object AuxCameraUtils {
         context: Context,
         packageName: String,
         enabled: Boolean,
-    ) {
+    ): Boolean {
         val apps = getApps(context).toMutableSet()
 
         if (enabled) {
@@ -98,43 +136,43 @@ object AuxCameraUtils {
             apps -= packageName
         }
 
-        cachedApps = apps
+        val propValue = getPropApps(context, apps).joinToString(",")
 
-        val serialized = apps.joinToString(",")
+        if (enabled && propValue.toByteArray().size > MAX_PROP_VALUE_BYTES) {
+            Logging.w(TAG, "App list exceeds property limit, not adding $packageName")
+            return false
+        }
+
+        cachedApps = apps
 
         Settings.System.putString(
             context.contentResolver,
-            SETTINGS_KEY,
-            serialized,
+            settingsKey,
+            apps.joinToString(","),
         )
 
-        if (isEnabled(context)) {
-            applyProp(serialized.ifBlank { "none" })
-        }
+        restore(context)
+
+        return true
     }
 
     fun restore(context: Context) {
         if (!isEnabled(context)) return
 
-        applyProp(
-            getApps(context)
-                .joinToString(",")
-                .ifBlank { "none" },
-        )
+        // A camera app installed later can push the list past the limit, drop the last apps then
+        val apps = getPropApps(context, getApps(context)).toMutableList()
+        while (apps.joinToString(",").toByteArray().size > MAX_PROP_VALUE_BYTES) {
+            apps.removeAt(apps.lastIndex)
+        }
+
+        applyProp(apps.joinToString(","))
     }
 
     private fun applyProp(value: String) {
-        val clazz = Class.forName("android.os.SystemProperties")
-        val method = clazz.getMethod(
-            "set",
-            String::class.java,
-            String::class.java,
-        )
-
-        method.invoke(
-            null,
-            PROP,
-            value.ifBlank { "none" },
-        )
+        try {
+            SystemProperties.set(propName, value.ifBlank { "none" })
+        } catch (e: Exception) {
+            Logging.e(TAG, "Failed to set $propName", e)
+        }
     }
 }
