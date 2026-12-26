@@ -353,7 +353,9 @@ $(foreach sku, taro diwali cape ukee, \
 # Soong namespaces
 PRODUCT_SOONG_NAMESPACES += \
     $(LOCAL_PATH) \
-    hardware/xiaomi
+    hardware/xiaomi \
+    hardware/qcom/wlan/qcwcn/wpa_supplicant_8_lib \
+    device/qcom/common/vendor/telephony
 
 # Telephony
 PRODUCT_PACKAGES += \
