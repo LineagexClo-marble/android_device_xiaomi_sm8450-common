@@ -129,6 +129,7 @@ PRODUCT_COPY_FILES += \
 
 # Device-specific settings
 PRODUCT_PACKAGES += \
+    XiaomiKeyHandler \
     XiaomiParts
 
 # Display
@@ -293,6 +294,7 @@ PRODUCT_PACKAGES += \
     CarrierConfigResCommon \
     DeviceAsWebcamResCommon \
     FrameworksResCommon \
+    LineageSdkKeyhandler \
     SettingsResCommon \
     SystemUIResCommon \
     TelephonyResCommon \
