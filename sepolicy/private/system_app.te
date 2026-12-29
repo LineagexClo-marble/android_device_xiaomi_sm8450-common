@@ -27,8 +27,6 @@ allow system_app {
 binder_call(system_app, gpuservice)
 
 # LEDs / cgroup / thermal
-allow system_app sysfs_leds:dir search;
-allow system_app sysfs_leds:{ file lnk_file } rw_file_perms;
 allow system_app {
   cgroup
   sysfs_thermal
