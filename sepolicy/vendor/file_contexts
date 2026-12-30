@@ -77,5 +77,7 @@
 # SSG QMI Gateway Daemon (64-bit)
 /vendor/bin/ssgqmigd64 u:object_r:vendor_ssgqmigd_exec:s0
 
-# Dolby Vision
+# Dolby
 /vendor/bin/hw/dolbycodec2 u:object_r:mediacodec_exec:s0
+/vendor/bin/hw/vendor\.dolby\.hardware\.dms@2\.0-service u:object_r:hal_dms_default_exec:s0
+/vendor/bin/hw/vendor\.dolby\.media\.c2@1\.0-service u:object_r:mediacodec_exec:s0
