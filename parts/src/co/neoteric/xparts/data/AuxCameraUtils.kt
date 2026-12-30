@@ -139,7 +139,7 @@ object AuxCameraUtils {
         val propValue = getPropApps(context, apps).joinToString(",")
 
         if (enabled && propValue.toByteArray().size > MAX_PROP_VALUE_BYTES) {
-            Logging.w(TAG, "App list exceeds property limit, not adding $packageName")
+            android.util.Log.w(TAG, "App list exceeds property limit, not adding $packageName")
             return false
         }
 
