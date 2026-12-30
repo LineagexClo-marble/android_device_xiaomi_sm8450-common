@@ -327,7 +327,8 @@ PRODUCT_PACKAGES += \
     android.hardware.power-service
 
 PRODUCT_VENDOR_PROPERTIES += \
-    ro.vendor.power.laminar.blur_gpu_percent=50
+    debug.sf.enable_adpf_cpu_hint=true \
+    ro.vendor.power.laminar.blur_gpu_percent=60
 else
 PRODUCT_PACKAGES += \
     android.hardware.power-service-qti
