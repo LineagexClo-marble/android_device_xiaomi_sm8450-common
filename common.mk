@@ -322,8 +322,16 @@ PRODUCT_PACKAGES += \
     vendor.display.config@1.0.vendor
 
 # Power
+ifeq ($(TARGET_USES_POWER_HAL_RS),true)
+PRODUCT_PACKAGES += \
+    android.hardware.power-service
+
+PRODUCT_VENDOR_PROPERTIES += \
+    ro.vendor.power.laminar.blur_gpu_percent=50
+else
 PRODUCT_PACKAGES += \
     android.hardware.power-service-qti
+endif
 
 PRODUCT_COPY_FILES += \
     vendor/qcom/opensource/power/config/taro/powerhint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.xml
