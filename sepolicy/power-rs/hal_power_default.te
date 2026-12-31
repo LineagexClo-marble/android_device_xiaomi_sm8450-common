@@ -6,4 +6,10 @@ allow hal_power_default vendor_sysfs_devfreq:dir search;
 allow hal_power_default vendor_sysfs_devfreq:file { getattr open read };
 allow hal_power_default self:capability sys_nice;
 
+# Set scheduling info for ADPF (Laminar uclamp.min).
+allow hal_power_default surfaceflinger:process setsched;
+allow hal_power_default appdomain:process setsched;
+allow hal_power_default system_server:process setsched;
+allow hal_power_default hal_graphics_composer_default:process setsched;
+
 get_prop(hal_power_default, vendor_power_laminar_prop)
